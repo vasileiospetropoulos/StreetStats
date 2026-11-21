@@ -1,0 +1,74 @@
+
+# ==========================================
+# StreetStats - Git Ignore
+# ==========================================
+
+# Build directories and generated output
+/build/
+/out/
+/cmake-build-*/
+
+# Visual Studio
+/.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.VC.opendb
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+Testing/
+
+# Compiled binaries and libraries
+*.obj
+*.o
+*.a
+*.lib
+*.exp
+*.dll
+*.asi
+*.exe
+*.pdb
+*.ilk
+*.pch
+*.idb
+*.ipch
+
+# Logs and crash dumps
+*.log
+*.dmp
+*.stackdump
+
+# Temporary and backup files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# External reference source code
+/reference/
+
+# Downloaded toolchains and dependencies
+/tools/llvm-mingw/
+/tools/toolchains/
+/tools/downloads/
+
+# Local configuration
+StreetStats.ini
+*.local.ini
+.env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
