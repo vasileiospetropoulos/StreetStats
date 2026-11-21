@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace StreetStats {
 
@@ -12,41 +13,124 @@ enum class SnapshotStatus : std::uint8_t {
     Invalid
 };
 
+enum class ValueStatus : std::uint8_t {
+    Available,
+    NotAvailable,
+    Invalid,
+    NotImplemented
+};
+
+template <typename T>
+class SnapshotValue final {
+public:
+    SnapshotValue() noexcept = default;
+
+    [[nodiscard]] static SnapshotValue Available(T value) {
+        return SnapshotValue(ValueStatus::Available, std::move(value));
+    }
+
+    [[nodiscard]] static SnapshotValue NotAvailable() noexcept {
+        return SnapshotValue(ValueStatus::NotAvailable);
+    }
+
+    [[nodiscard]] static SnapshotValue Invalid() noexcept {
+        return SnapshotValue(ValueStatus::Invalid);
+    }
+
+    [[nodiscard]] static SnapshotValue NotImplemented() noexcept {
+        return SnapshotValue(ValueStatus::NotImplemented);
+    }
+
+    [[nodiscard]] ValueStatus Status() const noexcept {
+        return status_;
+    }
+
+    [[nodiscard]] const T* Get() const noexcept {
+        return status_ == ValueStatus::Available && value_.has_value() ? &*value_ : nullptr;
+    }
+
+    [[nodiscard]] bool HasValue() const noexcept {
+        return Get() != nullptr;
+    }
+
+private:
+    explicit SnapshotValue(const ValueStatus status) noexcept
+        : status_(status) {}
+
+    SnapshotValue(const ValueStatus status, T value)
+        : status_(status),
+          value_(std::move(value)) {}
+
+    ValueStatus status_ = ValueStatus::NotAvailable;
+    std::optional<T> value_;
+};
+
 struct PlayerSnapshot {
-    std::optional<std::string> displayName;
-    std::optional<double> health;
-    std::optional<double> maximumHealth;
-    std::optional<double> armor;
-    std::optional<std::int32_t> money;
-    std::optional<std::int32_t> wantedLevel;
-    std::optional<bool> isInVehicle;
+    SnapshotValue<std::string> displayName;
+    SnapshotValue<std::string> state;
+    SnapshotValue<std::uint32_t> modelId;
+    SnapshotValue<double> health;
+    SnapshotValue<double> maximumHealth;
+    SnapshotValue<double> armor;
+    SnapshotValue<std::int64_t> money;
+    SnapshotValue<double> positionX;
+    SnapshotValue<double> positionY;
+    SnapshotValue<double> positionZ;
+    SnapshotValue<double> headingDegrees;
+    SnapshotValue<std::string> currentZone;
+    SnapshotValue<std::int32_t> interiorId;
+    SnapshotValue<std::int32_t> wantedLevel;
+    SnapshotValue<bool> isInVehicle;
+};
+
+enum class VehicleOccupantRole : std::uint8_t {
+    Driver,
+    Passenger
 };
 
 struct VehicleSnapshot {
-    std::optional<std::uint32_t> modelId;
-    std::optional<std::string> displayName;
-    std::optional<double> health;
-    std::optional<double> speedMetersPerSecond;
+    SnapshotValue<std::string> displayName;
+    SnapshotValue<std::uint32_t> modelId;
+    SnapshotValue<double> speedMetersPerSecond;
+    SnapshotValue<double> health;
+    SnapshotValue<double> positionX;
+    SnapshotValue<double> positionY;
+    SnapshotValue<double> positionZ;
+    SnapshotValue<double> headingDegrees;
+    SnapshotValue<bool> engineOn;
+    SnapshotValue<std::string> type;
+    SnapshotValue<VehicleOccupantRole> occupantRole;
 };
 
 struct WeaponSnapshot {
-    std::optional<std::uint32_t> id;
-    std::optional<std::string> displayName;
-    std::optional<bool> isArmed;
-    std::optional<std::int32_t> ammunitionInClip;
-    std::optional<std::int32_t> reserveAmmunition;
+    SnapshotValue<std::string> displayName;
+    SnapshotValue<std::uint32_t> id;
+    SnapshotValue<std::int32_t> slot;
+    SnapshotValue<std::int32_t> currentAmmunition;
+    SnapshotValue<std::int32_t> totalAmmunition;
+    SnapshotValue<std::string> state;
 };
 
 struct WorldSnapshot {
-    std::optional<std::string> areaName;
-    std::optional<bool> isInsideInterior;
-    std::optional<std::uint8_t> hour;
-    std::optional<std::uint8_t> minute;
+    SnapshotValue<std::string> areaName;
+    SnapshotValue<std::string> currentZone;
+    SnapshotValue<bool> isInsideInterior;
+    SnapshotValue<std::int32_t> interiorId;
+    SnapshotValue<std::uint8_t> hour;
+    SnapshotValue<std::uint8_t> minute;
+    SnapshotValue<std::int32_t> weatherId;
+    SnapshotValue<std::string> weatherName;
+    SnapshotValue<std::int32_t> wantedLevel;
 };
 
 struct PerformanceSnapshot {
-    std::optional<double> framesPerSecond;
-    std::optional<double> frameTimeMilliseconds;
+    SnapshotValue<double> framesPerSecond;
+    SnapshotValue<double> frameTimeMilliseconds;
+    SnapshotValue<double> averageFramesPerSecond;
+    SnapshotValue<double> minimumFramesPerSecond;
+    SnapshotValue<double> maximumFramesPerSecond;
+    SnapshotValue<std::string> pluginStatus;
+    SnapshotValue<std::string> diagnosticStatus;
 };
 
 struct GameStateSnapshot {

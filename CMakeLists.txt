@@ -16,6 +16,7 @@ endif()
 add_library(streetstats_core STATIC
     src/core/DashboardController.cpp
     src/input/InputManager.cpp
+    src/presentation/DashboardPresentation.cpp
 )
 target_include_directories(streetstats_core PUBLIC src)
 

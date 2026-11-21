@@ -1,26 +1,35 @@
+
 <p align="center">
   <img src="logo/StreetStats_Logo.png" alt="StreetStats official logo" width="760">
 </p>
 
-<h1 align="center">StreetStats</h1>
-
 <p align="center">
   <img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white" alt="C++20">
   <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D4?logo=windows&logoColor=white" alt="Windows x64">
+  <a href="https://store.steampowered.com/app/1547000/Grand_Theft_Auto_San_Andreas_The_Definitive_Edition/">
+    <img src="https://img.shields.io/badge/Steam-Initial%20Target-171A21?logo=steam&logoColor=white" alt="Steam Initial Target">
+  </a>
+  <img src="https://img.shields.io/badge/Epic%20Games-Planned-2F2D2E?logo=epicgames&logoColor=white" alt="Epic Games Planned">
+  <img src="https://img.shields.io/badge/Rockstar%20Games-Planned-F0C419?logo=rockstargames&logoColor=black" alt="Rockstar Games Planned">
   <img src="https://img.shields.io/badge/Build-CMake-064F8C?logo=cmake&logoColor=white" alt="CMake">
   <img src="https://img.shields.io/badge/Stage-Offline%20Foundation-6A5ACD" alt="Offline foundation">
 </p>
 
-<p align="center"><strong>An independent dashboard project for Grand Theft Auto: San Andreas - The Definitive Edition.</strong></p>
-<p align="center">The current release is an offline C++ foundation. It does not yet connect to the game.</p>
+<p align="center"><strong>An independent dashboard project for <a href="https://store.steampowered.com/app/1547000/Grand_Theft_Auto_San_Andreas_The_Definitive_Edition/">Grand Theft Auto: San Andreas - The Definitive Edition</a>.</strong></p>
+
+<p align="center">An offline C++20 foundation with a renderer-independent dashboard presentation model.</p>
+
+---
 
 ## Project Overview
 
-StreetStats is being developed as a compact, context-aware dashboard for GTA San Andreas: The Definitive Edition. The repository currently provides the state-management, configuration, logging, and build foundations needed before runtime integration.
+StreetStats is being developed as a compact, context-aware dashboard for GTA San Andreas: The Definitive Edition. The repository provides an offline presentation layer that transforms dashboard state and typed game-state snapshots into display-ready headers, navigation, sections, and rows.
 
-The game is not currently installed for compatibility testing. The project does not read GTA memory, install game hooks, handle in-game keyboard input, or draw a HUD. A successful build means only that the offline code compiled and its tests passed.
+The GTA executable has been identified and inspected. Initial targeted signature checks identified two unique function matches, but the complete signature audit, ASI loader verification, and runtime integration are still pending.
 
-Read the [snapshot contract](docs/GAME_STATE.md), [technical reconnaissance](docs/TECHNICAL_RECONNAISSANCE.md), [build guide](BUILDING.md), and [changelog](CHANGELOG.md) for implementation details and project history.
+The project does not currently read live GTA memory, install game hooks, handle in-game keyboard input, or draw a HUD. A successful build means only that the offline code compiled and its tests passed.
+
+Read the [snapshot contract](docs/GAME_STATE.md), [presentation model guide](docs/PRESENTATION_MODEL.md), [technical reconnaissance](docs/TECHNICAL_RECONNAISSANCE.md), [build guide](BUILDING.md), and [changelog](CHANGELOG.md) for implementation details and project history.
 
 ## Features
 
@@ -30,7 +39,8 @@ Read the [snapshot contract](docs/GAME_STATE.md), [technical reconnaissance](doc
 | Configuration and logging | Implemented | Local settings and append-only diagnostics use `%LOCALAPPDATA%\StreetStats\`. |
 | Dashboard state | Implemented offline | Tracks visibility, selected tab, AUTO/MANUAL mode, and stabilized context changes. |
 | Input edge detection | Implemented offline | Detects a simulated press edge; it is not connected to Windows or GTA input. |
-| Game-state contract | Implemented offline | Optional state fields and a null provider represent unavailable, valid, or invalid snapshots. |
+| Game-state contract | Implemented offline | Typed fields and shared per-field statuses distinguish available, unavailable, invalid, and unimplemented values. |
+| Dashboard presentation model | Implemented offline | Builds header, navigation, sections, rows, and all five tab models without a renderer. |
 | Offline automated tests | Implemented | CTest runs the core and Windows file/configuration tests. |
 | In-game HUD, F10 handling, rendering hooks, live telemetry | Not implemented | These require separate source and runtime verification. |
 
@@ -42,11 +52,14 @@ The current components have narrow responsibilities:
 |---|---|---|
 | `plugin/Entry.cpp` | Exports `InitializeASI` and starts a worker thread. | Whether an installed loader invokes the export is unverified. |
 | `plugin/Application.cpp` | Loads local configuration and writes initialization diagnostics. | Does not call game functions. |
-| `core/DashboardController` | Owns dashboard visibility, mode, tab selection, and AUTO stabilization. | Receives a small caller-supplied context; no live game data is connected. |
+| `core/DashboardController` | Owns dashboard visibility, mode, tab selection, and AUTO stabilization. | Receives a caller-supplied context; no live game data is connected. |
 | `input/InputManager` | Turns a Boolean key state into a one-time press edge. | Driven only by simulated states in tests. |
-| `game/GameStateSnapshot` | Defines optional player, vehicle, weapon, world, and performance values. | `NullGameStateProvider` returns unavailable data; no game reader exists. |
+| `game/GameStateSnapshot` | Defines typed player, vehicle, weapon, world, and performance values with per-field status. | `NullGameStateProvider` returns unavailable data; no game reader exists. |
+| `presentation/DashboardPresenter` | Combines controller state and a snapshot into all five display-ready tab models. | Not connected to the plugin application or a renderer. |
 
-The intended future flow is a validated provider producing snapshots for dashboard logic. The present project stops before that provider or any rendering/input callback. See [the snapshot contract](docs/GAME_STATE.md).
+The future renderer is intended to consume only `DashboardViewModel`. The presenter does not access controller internals beyond its public read methods, call game APIs, or draw UI.
+
+See the [snapshot contract](docs/GAME_STATE.md) and [presentation model guide](docs/PRESENTATION_MODEL.md).
 
 ## Dashboard Design
 
@@ -54,13 +67,13 @@ The state model defines five tabs:
 
 | Tab | Intended information |
 |---|---|
-| PLAYER | Player information |
-| VEHICLE | Vehicle information |
-| WEAPON | Weapon information |
-| WORLD | World and location information |
-| PERFORMANCE | Performance information |
+| PLAYER | State, model ID, health, armor, money, position, heading, zone, interior, and wanted level |
+| VEHICLE | Name, model ID, speed, health, position, heading, engine, type, and occupant role |
+| WEAPON | Name, ID, slot, ammunition, and weapon state |
+| WORLD | Area, zone, interior/exterior, time, weather, and wanted level |
+| PERFORMANCE | Current/average/minimum/maximum FPS, frame time, plugin and diagnostic status |
 
-These are state-model categories, not visible in-game screens. No HUD has been implemented.
+The offline presenter generates an ordered view model for every tab, including section and row labels. These remain presentation data, not visible in-game screens; no HUD has been implemented.
 
 In **AUTO** mode, a valid context selects a tab in this order:
 
@@ -70,6 +83,10 @@ In **AUTO** mode, a valid context selects a tab in this order:
 4. PLAYER for other supported contexts.
 
 Context changes use a configurable stabilization delay to reduce tab flicker. **MANUAL** mode keeps the selected tab until the user or a future UI changes it. Both behaviors are tested with deterministic offline states; neither is connected to game data yet.
+
+Available values are formatted deterministically; missing, invalid, and unimplemented values retain explicit status labels instead of being shown as numeric placeholders. Coordinates use two decimals, money uses comma grouping, speed displays in km/h, and time uses `HH:MM`.
+
+The model exposes semantic charcoal, olive, khaki, beige, and off-white theme roles and reserves a compact branding area; it does not load the logo or implement layout drawing.
 
 ## Technology Stack
 
@@ -86,13 +103,15 @@ Context changes use a configurable stabilization delay to reduce tab flicker. **
 | `src/plugin/` | ASI entry point and initialization worker |
 | `src/core/` | Dashboard state controller |
 | `src/input/` | Game-independent press-edge state |
-| `src/game/` | Optional game-state snapshot and provider interface |
+| `src/game/` | Typed game-state snapshot and provider interface |
+| `src/presentation/` | Renderer-independent dashboard view models and formatting |
 | `src/config/` | Local INI settings and input validation |
 | `src/logging/` | Timestamped append-only diagnostics |
 | `src/platform/` | `%LOCALAPPDATA%` path handling |
-| `tests/` | Offline state, configuration, path, and logging checks |
-| `docs/` | Snapshot contract and technical reconnaissance |
-| `logo/` | Project logo |
+| `tests/fixtures/` | Explicitly synthetic snapshots for tests only |
+| `tests/` | Offline controller, presentation, configuration, path, and logging checks |
+| `docs/` | Snapshot, presentation, and technical reconnaissance guides |
+| `logo/` | Official StreetStats project logo |
 | `CMakeLists.txt`, `build.bat` | Build and test configuration |
 
 ## Requirements
@@ -103,7 +122,9 @@ To build the current offline foundation:
 - Visual Studio 2022 with the x64 C++ tools.
 - CMake 3.24 or newer, available through the Visual Studio installation used by `build.bat`.
 
-GTA San Andreas: The Definitive Edition is not needed to compile or run the offline tests. It is needed for future compatibility inspection and runtime testing, and is not currently installed for that purpose.
+GTA San Andreas: The Definitive Edition is installed and its Steam executable has been inspected. The identified executable is version `1.0.113.49697469`. However, the ASI loader and runtime compatibility have not yet been verified.
+
+The GTA game is not required to compile or run the current offline tests.
 
 ## Building from Source
 
@@ -121,7 +142,7 @@ See [BUILDING.md](BUILDING.md) for details and the runtime boundary.
 
 The build script runs the registered CTest suite with failure output enabled. The tests cover simulated key presses, dashboard priorities and transitions, manual mode, stabilization, snapshot availability, configuration defaults and invalid values, local data-directory creation, and logging.
 
-The latest local run passed **1/1 CTest tests**; the test executable reported **109 successful checks**. These are offline checks only and do not verify loader compatibility or in-game behavior.
+The latest local run passed **1/1 CTest tests**; the test executable reported **319 successful checks**. These include presentation formatting, locale independence, all tab models, partial/unavailable/invalid data, and synthetic test scenarios. They do not verify loader compatibility or in-game behavior.
 
 ## Configuration and Logging
 
@@ -141,32 +162,59 @@ The generated configuration uses English keys and these defaults:
 | `General.DefaultMode` | `AUTO` | Parsed default dashboard mode; not yet wired to a runtime controller. |
 | `General.ContextSwitchDelayMs` | `150` | Parsed AUTO stabilization delay; not yet wired to a runtime controller. Values above 2000 are clamped. |
 
-A missing INI file is created with these defaults. The log file is created on the first successful write. Invalid Boolean, key, or mode values fall back to defaults; unparsable delay values fall back to 150 ms. Invalid values are reported in the log. Logging is append-only and currently occurs during initialization, not every frame.
+A missing INI file is created with these defaults. The log file is created on the first successful write. Invalid Boolean, key, or mode values fall back to defaults; unparsable delay values fall back to 150 ms. Invalid values are reported in the log.
+
+Logging is append-only and currently occurs during initialization, not every frame.
 
 ## Development Roadmap
 
-1. **Offline foundation (current):** harden and test state, input-edge, configuration, logging, and snapshot contracts.
-2. **Snapshot-driven presentation model:** define offline presentation behavior for unavailable, invalid, and partial snapshots without adding a renderer.
-3. **Game compatibility research:** once GTA DE is available, inspect the executable and loader before selecting any runtime integration route.
-4. **Runtime integration:** only after compatibility is established, consider validated game-state access, input handling, and drawing in separate, testable layers.
+1. **Offline foundation — Completed:** State, input-edge, configuration, logging, snapshot, and presentation models are covered by automated tests.
 
-Milestone 1 is not complete. The roadmap does not imply that any future hook or renderer has been verified.
+2. **Milestone 1C — Partially completed:** The installed Steam executable has been identified, and two targeted game-function signatures matched uniquely. The full signature audit and ASI loader verification remain pending.
+
+3. **Milestone 1D — Preflight and diagnostic loader validation:** Complete the full signature audit, inspect the selected loader and its initialization behavior, and prepare a safe diagnostic-only loading test.
+
+4. **Runtime integration:** After compatibility is established, implement validated game-state access, actual keyboard input, and dashboard rendering in separate, testable layers.
+
+5. **Live game data:** Connect the PLAYER, VEHICLE, WEAPON, WORLD, and PERFORMANCE tabs to verified game information.
+
+6. **Final release:** Complete in-game testing, compatibility checks, documentation, screenshots, and release preparation.
+
+Milestone 1 is not complete. No game hook, renderer, or live game-state reader has been verified.
 
 ## Current Limitations
 
-- GTA DE is not installed for runtime compatibility testing.
+- The GTA Steam executable has been identified and inspected. Two targeted signatures matched uniquely, but the complete signature audit is still pending.
+- ReShade 4.9.1.1003 was identified in the game directory. Its `dxgi.dll` installation has not been modified.
+- No ASI loader has been conclusively identified or runtime-tested.
 - No in-game HUD or dashboard rendering exists.
 - F10 is only represented by a configuration default and an offline edge detector; it is not connected to actual keyboard input.
 - There is no live GTA state provider or telemetry reader.
-- No game hook, callback, or rendering framework has been selected or integrated.
-- The ASI loader expected by the entry point has not been verified against an installed loader.
+- No game hook, callback, or rendering framework has been installed or runtime-verified.
+- The `InitializeASI` loading behavior remains unverified against the actual installed loader.
 
 ## Compatibility
 
-The build target is Windows x64. That describes the compiled plugin architecture, not a verified compatible GTA build. The executable, loader behavior, ASI loading, and runtime behavior remain unverified.
+StreetStats is designed to be independent of any particular game launcher. Its initial development and compatibility target is the Steam PC version.
+
+| Launcher | Status | Notes |
+|---|---|---|
+| Steam | Initial target | Executable identified; runtime loading and compatibility testing remain pending. |
+| Epic Games Store | Planned | Not yet inspected or tested. |
+| Rockstar Games Launcher | Planned | Not yet inspected or tested. |
+
+The current build target is Windows x64. This describes the compiled plugin architecture, not a guarantee of compatibility with every GTA distribution or executable version.
 
 StreetStats does not depend on SA:COOP. The local SA:COOP DE checkout is research material only and is excluded from the CMake build.
 
+## License
+
+StreetStats is released under the [MIT License](LICENSE).
+
+See the [LICENSE](LICENSE) file for the complete license terms.
+
 ## Disclaimer
 
-StreetStats is an independent, unofficial project. It is not affiliated with, endorsed by, or sponsored by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names and marks belong to their respective owners. This repository does not distribute GTA game files or assets.
+StreetStats is an independent, unofficial project. It is not affiliated with, endorsed by, or sponsored by Rockstar Games or Take-Two Interactive.
+
+Grand Theft Auto and related names and marks belong to their respective owners. This repository does not distribute GTA game files or assets.
