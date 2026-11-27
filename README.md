@@ -25,7 +25,7 @@
 
 StreetStats is being developed as a compact, context-aware dashboard for GTA San Andreas: The Definitive Edition. The repository provides an offline presentation layer that transforms dashboard state and typed game-state snapshots into display-ready headers, navigation, sections, and rows.
 
-The GTA executable has been identified and inspected. Initial targeted signature checks identified two unique function matches, but the complete signature audit, ASI loader verification, and runtime integration are still pending.
+The GTA executable has been identified and inspected. The complete 410-row signature audit is finished, with two StreetStats-relevant hook candidates identified. Ultimate ASI Loader v10.0.5 source and release payload have been inspected statically, but runtime loader compatibility and integration remain unverified; Milestone 1D is still open.
 
 The project does not currently read live GTA memory, install game hooks, handle in-game keyboard input, or draw a HUD. A successful build means only that the offline code compiled and its tests passed.
 
@@ -122,7 +122,7 @@ To build the current offline foundation:
 - Visual Studio 2022 with the x64 C++ tools.
 - CMake 3.24 or newer, available through the Visual Studio installation used by `build.bat`.
 
-GTA San Andreas: The Definitive Edition is installed and its Steam executable has been inspected. The identified executable is version `1.0.113.49697469`. However, the ASI loader and runtime compatibility have not yet been verified.
+GTA San Andreas: The Definitive Edition is installed and its Steam executable has been inspected. The identified executable is version `1.0.113.49697469`. The loader's source and pinned release payload have been statically inspected, but runtime loader compatibility has not been verified.
 
 The GTA game is not required to compile or run the current offline tests.
 
@@ -170,9 +170,9 @@ Logging is append-only and currently occurs during initialization, not every fra
 
 1. **Offline foundation — Completed:** State, input-edge, configuration, logging, snapshot, and presentation models are covered by automated tests.
 
-2. **Milestone 1C — Partially completed:** The installed Steam executable has been identified, and two targeted game-function signatures matched uniquely. The full signature audit and ASI loader verification remain pending.
+2. **Milestone 1C — Partially completed:** The installed Steam executable has been identified. The complete 410-row signature audit found two StreetStats-relevant hook candidates; neither has been installed as a hook or runtime-validated.
 
-3. **Milestone 1D — Preflight and diagnostic loader validation:** Complete the full signature audit, inspect the selected loader and its initialization behavior, and prepare a safe diagnostic-only loading test.
+3. **Milestone 1D — Preflight and diagnostic loader validation:** The full signature audit and pinned v10.0.5 static loader review are complete. Runtime loader compatibility remains unverified, so Milestone 1D remains open pending human review before any runtime experiment.
 
 4. **Runtime integration:** After compatibility is established, implement validated game-state access, actual keyboard input, and dashboard rendering in separate, testable layers.
 
@@ -184,9 +184,9 @@ Milestone 1 is not complete. No game hook, renderer, or live game-state reader h
 
 ## Current Limitations
 
-- The GTA Steam executable has been identified and inspected. Two targeted signatures matched uniquely, but the complete signature audit is still pending.
+- The complete 410-row GTA Steam executable signature audit is finished and identified two StreetStats-relevant hook candidates; runtime hook validity remains unverified.
 - ReShade 4.9.1.1003 was identified in the game directory. Its `dxgi.dll` installation has not been modified.
-- No ASI loader has been conclusively identified or runtime-tested.
+- Ultimate ASI Loader v10.0.5 has been statically inspected; its payload and source support a `version.dll` proxy alias, but the loader has not been installed or runtime-tested.
 - No in-game HUD or dashboard rendering exists.
 - F10 is only represented by a configuration default and an offline edge detector; it is not connected to actual keyboard input.
 - There is no live GTA state provider or telemetry reader.

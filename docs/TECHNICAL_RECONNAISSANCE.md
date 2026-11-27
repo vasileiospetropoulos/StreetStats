@@ -1,7 +1,7 @@
 # StreetStats Technical Reconnaissance
 
-Status: Milestone 1C read-only installation inspection and Milestone 1D pre-flight analysis are documented. The Steam target signature-cardinality audit and UAL binary inspection are complete; Milestone 1D remains open because the loader has not been installed or runtime-tested and its Authenticode chain is not trusted by this host.
-Updated: 2026-11-21.
+Status: The complete Steam target signature-cardinality audit is documented, with two StreetStats-relevant hook candidates identified. The v10.0.4 loader findings remain historical evidence; a pinned v10.0.5 source and binary audit is recorded below. Milestone 1D remains open because runtime loader compatibility has not been verified.
+Updated: 2026-11-27.
 
 ## Scope and evidence labels
 
@@ -254,7 +254,7 @@ SA:COOP `src/client/app/core/Core.cpp` declares both originals as `VoidFn = void
 
 In the reference, `Core::Init` resolves required addresses, calls `mem::Init()` (MinHook), then creates and enables hooks through `mem::HookFn`. A conflicting pre-existing patch can make hook creation fail; the source does not establish safe chaining with arbitrary plugins. `mem::Shutdown()` disables all MinHook hooks and uninitializes MinHook, but the inspected Windows `DllMain`/core shutdown path does not call it. A future StreetStats hook would need explicit, safe disable/removal and unload coordination. The SA:COOP Windows entry point calls its initialization path from `DllMain`; that lifecycle must not be copied.
 
-### Exact Ultimate ASI Loader binary inspected
+### Historical Ultimate ASI Loader v10.0.4 binary inspected
 
 The [official releases page](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.4) identified v10.0.4, published 2026-11-19, as the latest stable release at inspection time. The downloaded candidate was the official x64 `version-x64.zip` asset from the `x64-latest` release URL. Its extracted `version.dll` reports file/product version `10.0.4`, product `Ultimate-ASI-Loader`, PE32+ AMD64, and size 7,485,072 bytes.
 
@@ -285,7 +285,9 @@ The version proxy uses a different filename from the installed ReShade `dxgi.dll
 
 The local `sa-coop-de-main.zip` contains 605 source-archive entries and zero `.dll`, `.asi`, or `.exe` files; it has no `asi-loader` directory or `version.dll`. The requested bundled loader binary is unavailable for comparison. Its README's UAL `version.dll` instructions are source documentation, not binary evidence.
 
-### Recommendation and blockers
+### Historical v10.0.4 recommendation and blockers
+
+The recommendation and diagnostic procedure below record the v10.0.4 decision as of 2026-11-21. The pinned v10.0.5 follow-up at the end of this document supersedes that proposed next step; it does not authorize or perform a runtime experiment.
 
 The best-supported loader path is the official x64 Ultimate ASI Loader using its app-local `version.dll` proxy. It is a distinct filename from ReShade, is supported by UAL, and the installed executable directly imports the forwarded VERSION APIs. StreetStats can be loaded independently of SA:COOP from the game root as `StreetStats.asi`; preserve the existing `dxgi.dll` and use the default `DontLoadFromDllMain=1` behavior with loader logging enabled for a diagnostic run.
 
@@ -299,3 +301,82 @@ Do not install the downloaded candidate until its untrusted Authenticode chain i
 4. Only after that passes, and in a separate authorized task, repeat the same no-op probe in a disposable copy of the GTA installation. Keep the original installation and all ReShade files untouched. Confirm the copied game's loader log and probe marker, then stop. Do not add game memory reads, hooks, input, telemetry, or rendering to this diagnostic proof.
 
 Milestone 1D remains open: this pre-flight did not install a loader, run the standalone diagnostic host, launch GTA, or prove in-game compatibility.
+
+## Milestone 1D.1 follow-up: Ultimate ASI Loader v10.0.5 static audit
+
+**Audit date: 2026-11-27. Static analysis only.** No loader or plugin was installed or executed, no game executable was launched, and no game, ReShade, or source-code file was changed.
+
+### Worktree and pinned release identity
+
+At the start, `git status --short --branch` reported `## main...origin/main` with a clean worktree. HEAD was `b5a4335d6c0aa03c1bd4d1cf00378eb941361427`; the two recent commits were `b5a4335 Add dashboard presentation model and GTA compatibility research` and `6f46a16 Initial StreetStats project setup`. No modified or untracked files existed, and `LICENSE` was clean.
+
+The release metadata was retrieved from the official [v10.0.5 release](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.5), not a rolling release. The `v10.0.5` Git ref points directly to commit [`8ec640adb765af7718d5b746e4b2740c237190d9`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/commit/8ec640adb765af7718d5b746e4b2740c237190d9), whose message is `mtlx crash fix`. GitHub's commit verification reports `verified: false`, reason `unsigned`; the tag is lightweight, not a separately signed annotated tag. The GitHub artifact-attestation query for the x64 asset digest returned 404, so no release attestation was found.
+
+All four assets listed by that exact release were downloaded to `%TEMP%\StreetStats-UAL-v10.0.5\`. The x64 archive is `Ultimate-ASI-Loader_x64.zip` at `https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.0.5/Ultimate-ASI-Loader_x64.zip` (5,900,003 bytes). **None of the four archives contains a file named `version.dll`; each contains only `dinput8.dll`.** The extracted x64 `dinput8.dll` is the release's multi-proxy loader binary. The v10.0.5 README and source explicitly support using that binary under the `version.dll` proxy name; that requires renaming it and is not an archive containing a file already named `version.dll`.
+
+| Exact release asset | Bytes | SHA-256 | SHA-512 |
+|---|---:|---|---|
+| `Ultimate-ASI-Loader-NoPDB.zip` | 1,100,721 | `2E53D6029936F0BB8BEBBDD456ED7038E8F741EC2725E126ED4C9AD0DD31D96A` | `ADCE19E565E32F0CD0413FE9060FB8C9FC6DA2CEA94CD2E1815EB428D7F4D143618A7696E3C507A2C4FE49EB40422837909200BC79A911B8D9872343502E19BA` |
+| `Ultimate-ASI-Loader-NoPDB_x64.zip` | 900,559 | `0F6DA6FDBE462986B788518D21EF43C79012059EF726266A1BC0F94168DD6C2E` | `3FC1DACC91499294DB66AB915B17799F7D24DA3358217FABBB13345680D0BE044462FF1228D4D24BA35A7FA9D8BF32928060EEF8E36D0073C7C618F72852AA17` |
+| `Ultimate-ASI-Loader.zip` | 7,086,088 | `39AFA5FBBFF65976D0243CA706408BDDDDC3967C5370CFEC3FB3937B079106F2` | `729A53AEFC56376D7CFCA8F102A211D542EBF8A3C4DB0B51B4E06C24A64C7F46EF7EFF2C15ACFC317141FD580D94F10691928EB16488B717BD6DC7436F5FBC45` |
+| `Ultimate-ASI-Loader_x64.zip` | 5,900,003 | `0DA70825976F4B051E45DE10ADFFCEA35E952B8AC58BFDA4F5B9E4BEF1D9BA4B` | `A8D623477BB4D5967DDD89766A74DA868257F21668B2E4027376CF6E49F5412BF40841D8D36FE73BD5E21D6EC271B3AC0DE4BE08D733562DC9E7FFAF382F15ED` |
+
+GitHub's release asset metadata publishes SHA-256 digests for these ZIPs; each matches the locally calculated SHA-256. The archives have no bundled checksum files. This is archive-byte consistency against GitHub's asset metadata, not independent publisher authentication.
+
+### Integrity and trust findings
+
+The extracted x64 payload is `dinput8.dll`, 7,478,072 bytes, file version `10.0.5`, product `Ultimate-ASI-Loader`, product version `10.0.5.0-8ec640a`. Its hashes are:
+
+- SHA-256: `0FE291F24E3A15EA942FAB8756E1FA89B4A8860ACE1DB604CFBFAD5401A51E05`
+- SHA-512: `C126CBA9791AF67C73BB58F66C41AC73A18D0852A4F04E14EE50D736242A5F0FE23020D7A384604CB27C10A7C5F0152031E89EC6B12623348643C1537AEC5B6D`
+
+These are hashes of the extracted release payload, not a separately named `version.dll`; a rename does not change the bytes or hashes.
+
+Windows `Get-AuthenticodeSignature` reports `UnknownError` for this payload: the chain terminates at an untrusted root. The signer is `CN=FusionFix`, issuer `CN=FusionFix`, thumbprint `BBF3BE4F4890FD4E887C6DC3A91DC95ABDFBCC19`. The timestamp certificate is `CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US`, issued by `CN=DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1, O="DigiCert, Inc.", C=US`. The timestamp does not make the untrusted signer chain trusted. No independently verifiable publisher provenance, trusted publisher digest, or release attestation was found. These Authenticode findings apply to the release payload that could be renamed as `version.dll`; they do not establish trust merely from the matching GitHub ZIP digest.
+
+For comparison, this host's `C:\Windows\System32\version.dll` is 55,192 bytes, PE32+ AMD64, file/product version `10.0.26100.1150`, SHA-256 `CEA99F212AF557A9613150C5509631403ED0F05F5D9A06AC42039BD59B40E39A`, with Windows Authenticode status `Valid` and signer `CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US`.
+
+### PE, imports, and VERSION exports
+
+The extracted release payload is PE32+ / AMD64. Its import table has 257 named imports across `USER32.dll` (53), `KERNEL32.dll` (192), `GDI32.dll` (6), `ADVAPI32.dll` (1), `SHELL32.dll` (3), and `ole32.dll` (2). The KERNEL32 imports include `GetProcAddress`, `LoadLibraryW`, `GetSystemDirectoryW`, `GetModuleHandleW`, `VirtualProtect`, and `FlushInstructionCache`.
+
+The actual payload has 861 named exports. Its VERSION subset contains all 17 names declared for the `version` proxy in the pinned [`exports.inl`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/proxy/exports.inl) and [`x64.def`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/x64.def): `GetFileVersionInfoA`, `GetFileVersionInfoByHandle`, `GetFileVersionInfoExA`, `GetFileVersionInfoExW`, `GetFileVersionInfoSizeA`, `GetFileVersionInfoSizeExA`, `GetFileVersionInfoSizeExW`, `GetFileVersionInfoSizeW`, `GetFileVersionInfoW`, `VerFindFileA`, `VerFindFileW`, `VerInstallFileA`, `VerInstallFileW`, `VerLanguageNameA`, `VerLanguageNameW`, `VerQueryValueA`, and `VerQueryValueW`.
+
+The host System32 DLL also has exactly these 17 named exports. The payload's VERSION exports are code-backed (not PE forwarder strings), including the game's three name imports `GetFileVersionInfoW`, `GetFileVersionInfoSizeW`, and `VerQueryValueA`. The payload's VERSION ordinal assignments differ from System32's ordinals (for example, `GetFileVersionInfoW` is ordinal 345 in the payload and 9 in System32). The game imports these APIs by name, not ordinal, per the earlier executable import inspection. These findings match the historical v10.0.4 report's 17-name coverage and ordinal caveat, but this is the v10.0.5 payload under the exact release tag. The v10.0.4 version.dll SHA-256 remains `0CDD02C8E02E8F79A036DC0EC36ADB040C5011A1030A0CF956188F9111D9199D`; no v10.0.4 file was overwritten or replaced.
+
+### v10.0.5 loader behavior and StreetStats entry point
+
+The pinned [v10.0.5 README](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/readme.md), [`main.cpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/main.cpp), [`plugins.cpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/plugins/plugins.cpp), and [`startup.cpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/startup/startup.cpp) establish these settings and defaults:
+
+| Setting | Default | Source-described behavior |
+|---|---:|---|
+| `LoadPlugins` | `1` | Enables plugin scanning/loading; `0` disables it. |
+| `LoadFromScriptsOnly` | `0` | Also scans the loader's own directory; `1` limits normal scans to `scripts`, `plugins`, and update folders. |
+| `LoadRecursively` | `1` | Scans direct subfolders of `scripts`, `plugins`, and update folders; the implementation does not recurse into deeper descendants. |
+| `DontLoadFromDllMain` | `1` | Defers plugin loading until eligible game-code startup calls; `0` starts loading from the loader's own `DllMain` path. |
+| `DebugLog` | `0` | When enabled, writes `<loader name>.log` beside the loader, including startup decisions and plugin load results. |
+
+With the default `DontLoadFromDllMain=1`, `plugins.cpp` calls `LoadLibraryW` for an ASI and then uses `GetProcAddress(module, "InitializeASI")`; if found, it calls it as `void (*)()` immediately after `LoadLibraryW` returns. Thus the call is outside the Windows loader lock in this default path. `LoadFromAPI` can additionally restrict which eligible API call starts loading; it is unset by default. StreetStats' existing `extern "C" __declspec(dllexport) void InitializeASI() noexcept` has the expected exported name and no-argument/void call shape. This is source and binary-shape compatibility evidence only; it does not prove that the target game will reach the loader's startup trigger or call StreetStats at runtime.
+
+The v10.0.5 source maps `version.dll` to the `version` proxy, and the same release payload exports the required VERSION names. Its proxy implementation loads the System32 original and resolves exports by name. This statically supports the app-local alias/proxy configuration and avoids replacing System32. It does not establish runtime DLL resolution or ReShade coexistence; ReShade's `dxgi.dll` was not changed.
+
+### Investigation of commit `8ec640a`: MTLX behavior and scope
+
+The complete commit changes four files: [`crashdump.cpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/crash/crashdump.cpp), [`main.cpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/main.cpp), and the new [`mtlx.cpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/startup/mtlx.cpp) and [`mtlx.hpp`](https://github.com/ThirteenAG/Ultimate-ASI-Loader/blob/8ec640adb765af7718d5b746e4b2740c237190d9/source/loader/startup/mtlx.hpp).
+
+- `crashdump.cpp` replaces C++ `thread_local` exception state with an explicitly allocated Win32 TLS slot. The header comment says the protection code can create worker threads without normal thread-attach processing; reading compiler-managed thread-local storage in such a thread can fault inside the crash handler. `TlsGetValue`/`TlsSetValue` instead access the loader-allocated slot.
+- `main.cpp` calls `startup::mtlx::Install()` from loader initialization. This installation is unconditional for a process using this build: it does not first test the executable or check whether MTLX is already loaded. `Install()` resolves `LdrRegisterDllNotification` from ntdll and registers a callback when available and no callback cookie is stored. The callback acts only on a DLL whose basename compares equal to `MTLX.dll`.
+- On the MTLX loaded notification, `Unpatch()` reads the on-disk kernel32 image and enumerates named exports. For exports whose live entry begins with an `E9` relative jump but whose original on-disk bytes do not, it temporarily writes back the first five original bytes; forwarded exports and candidate bytes intersecting relocations are skipped. It stores the replaced jump bytes. On MTLX unload, `Repatch()` restores those jumps only where the live bytes still match the recorded originals, then clears the list.
+- The source comment explains the intent: hide overlay/launcher-style kernel32 jump patches while MTLX checks kernel32 function prologues, then restore those patches after MTLX unloads. The swap uses aligned 8-byte compare/exchange when the five bytes fit within that block, but falls back to a normal memory copy when the range crosses the block boundary.
+- Compatibility risks include process-wide changes to executable kernel32 code, races with threads executing or patching those exports, temporarily bypassing other hooks, and assumptions that the on-disk first bytes are the right originals. The cross-boundary copy is not atomic. The callback also performs file access, allocation/PE inspection, page-protection changes, and instruction-cache flushes during loader notification; these operations and their timing merit review before runtime use.
+
+The new header comments specifically describe **GTA IV's Rockstar Games Launcher protection stub**. The project target is **GTA San Andreas Definitive Edition**. The fact that an `MTLX.dll` file was found in the target's Win64 directory establishes a filename match only; no inspected source, executable evidence, or runtime trace connects this GTA IV workaround's protection behavior to `SanAndreas.exe` version `1.0.113.49697469`. Do not infer that the same protection mechanism or fix applies to this game.
+
+### Remaining blockers and next action
+
+- Runtime loader compatibility remains unverified: the candidate was not installed or loaded, and neither SanAndreas.exe nor a diagnostic host was run.
+- The Authenticode chain for the v10.0.5 release payload is untrusted on this host. GitHub asset digest consistency, an unsigned commit, and the absent attestation are not independent publisher verification.
+- Static source/export evidence does not prove actual app-local resolution, loader trigger timing, `InitializeASI` invocation, API behavior, or coexistence with ReShade and game components.
+- The MTLX workaround is unconditional in this loader build, while its source rationale is GTA IV-specific; whether this modifies relevant kernel32 entries in the target is unknown.
+
+**Exact next recommended step:** human review of the pinned release identity, source-level MTLX behavior, payload hashes, and untrusted Authenticode result. Only after that review should a separate task decide whether to authorize a controlled runtime experiment. This audit itself authorizes no runtime test; Milestone 1D remains open.
